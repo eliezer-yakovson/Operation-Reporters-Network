@@ -1,0 +1,8 @@
+fastapi
+confluent-kafka
+pytesseract
+pillow
+uvicorn
+python-multipart
+requests
+Pillow

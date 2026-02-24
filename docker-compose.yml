@@ -1,0 +1,113 @@
+services:
+  ingestion_service:
+    build:
+      context: ./services/ingestion_service
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data/images:/data/images
+    environment:
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - MONGODB_LOADER_URL=http://mongodb_loader_service:8001/upload/
+      - IMAGE_DIRECTORY=/data/images
+    depends_on:
+      - kafka
+      - mongodb_loader_service
+
+  mongodb_loader_service:
+    build:
+      context: ./services/mongodb_loader_service
+    ports:
+      - "8001:8001"
+    environment:
+      - MONGODB_URI=mongodb://mongo:27017
+      - MONGODB_DB=image_db
+    depends_on:
+      - mongo
+
+  clean_service:
+    build:
+      context: ./services/clean_service
+    environment:
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - KAFKA_GROUP_ID=clean-service-group
+
+  analytics_service:
+    build:
+      context: ./services/analytics_service
+    environment:
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - KAFKA_GROUP_ID=analytics-service-group
+
+  elastic_indexer:
+    build:
+      context: ./services/elastic_indexer
+    environment:
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - KAFKA_GROUP_ID=elastic-indexer-group
+      - ELASTICSEARCH_HOST=http://elasticsearch:9200
+
+  query_api:
+    build:
+      context: ./services/query_api
+    ports:
+      - "8002:8002"
+    environment:
+      - ELASTICSEARCH_HOST=http://elasticsearch:9200
+
+  dashboard:
+    build:
+      context: ./services/dashboard
+    ports:
+      - "8501:8501"
+    environment:
+      - QUERY_API_URL=http://query_api:8002
+
+  kafka:
+    image: confluentinc/cp-kafka:7.8.3
+    container_name: kafka
+    ports:
+      - "29092:29092"
+    environment:
+      CLUSTER_ID: '1L6g7nGhU-eAKfL--X25wo'
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,PLAINTEXT_HOST://0.0.0.0:29092,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:29092
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'true'
+      KAFKA_LOG_DIRS: /tmp/kraft-combined-logs
+    volumes:
+      - kafka_kraft:/var/lib/kafka/data
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: kafka-ui
+    ports:
+      - "8080:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+
+  mongo:
+    image: mongo:latest
+    container_name: mongo
+    ports:
+      - "27018:27017"
+    volumes:
+      - /data/images:/data/images
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:7.10.1
+    container_name: elasticsearch
+    environment:
+      - discovery.type=single-node
+    ports:
+      - "9200:9200"
+
+volumes:
+  kafka_kraft:
