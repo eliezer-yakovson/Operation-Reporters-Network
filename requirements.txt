@@ -1,0 +1,9 @@
+fastapi
+confluent-kafka
+pandas
+streamlit
+requests
+elasticsearch
+pytesseract
+pillow
+pymongo
